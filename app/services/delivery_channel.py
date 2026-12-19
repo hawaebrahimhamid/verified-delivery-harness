@@ -1,6 +1,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
+from app.config import redact_secret
 from app.order_store import OrderStore, orders as default_orders
 from app.services.domain_gateway import (
     DomainGatewayConfigError,
@@ -38,6 +39,10 @@ DeliveryKindHandler = Callable[
 ]
 DomainDeliveryKindHandler = Callable[
     [DomainToolGateway | None, Mapping[str, Any], str, str, dict[str, Any]],
+    Mapping[str, Any],
+]
+DomainDefaultDeliveryKindHandler = Callable[
+    [DomainToolGateway, Mapping[str, Any], str, str, str, dict[str, Any]],
     Mapping[str, Any],
 ]
 
@@ -105,6 +110,7 @@ class DomainToolGatewayDeliveryDispatcher:
         store: OrderStore | None = None,
         registry: OrderRuntimeRegistry | None = None,
         handlers: Mapping[str, DomainDeliveryKindHandler] | None = None,
+        default_handler: DomainDefaultDeliveryKindHandler | None = None,
         session_factory: SessionFactory | None = None,
         http_client_factory: HttpClientFactory | None = None,
         gateway_factory: Callable[..., DomainToolGateway] | None = None,
@@ -121,12 +127,105 @@ class DomainToolGatewayDeliveryDispatcher:
         )
         self.require_discovered_catalog = require_discovered_catalog
         self._router = RoutingDeliveryDispatcher()
+        if default_handler is not None and not callable(default_handler):
+            raise TypeError("default_handler must be callable when provided.")
+        self._default_handler = default_handler
 
         if handlers is not None:
             if not isinstance(handlers, Mapping):
                 raise TypeError("handlers must be a mapping.")
             for kind, handler in handlers.items():
                 self.register(kind, handler)
+
+    def _run_with_gateway(
+        self,
+        *,
+        live_release: Mapping[str, Any],
+        request_id: str,
+        virtual_now: str,
+        payload: dict[str, Any],
+        invoke_fn: Callable[[DomainToolGateway], Mapping[str, Any]],
+    ) -> Mapping[str, Any]:
+        order_id = (
+            live_release.get("order_id") if isinstance(live_release, Mapping) else None
+        )
+        if not isinstance(order_id, str) or not order_id.strip():
+            return {
+                "status": "rejected",
+                "summary": "Live release is missing order_id for domain tool dispatch.",
+            }
+
+        allowed_tools: tuple[str, ...] | None = None
+        catalog = self.store.get_discovered_tool_catalog(order_id, role="app")
+
+        if catalog is None:
+            if self.require_discovered_catalog:
+                return {
+                    "status": "rejected",
+                    "summary": "No discovered app tool catalog is available for this release.",
+                }
+        else:
+            tools = catalog.get("tools", ())
+            allowed_tools = tuple(
+                entry["name"]
+                for entry in tools
+                if isinstance(entry, Mapping)
+                and isinstance(entry.get("name"), str)
+                and entry["name"] not in FACTORY_ONLY_TOOLS
+            )
+
+        app_token = self.registry.get_app_token(order_id)
+        if app_token is None:
+            return {
+                "status": "rejected",
+                "summary": "App runtime credential is unavailable for domain delivery.",
+            }
+
+        ctx = self.registry.get(order_id)
+        order_secrets = ctx.secret_values() if ctx is not None else (app_token,)
+
+        gateway: DomainToolGateway | None = None
+        try:
+            gateway_kwargs: dict[str, Any] = {
+                "store": self.store,
+                "registry": self.registry,
+                "allowed_tools": allowed_tools,
+            }
+            if self._session_factory is not None:
+                gateway_kwargs["session_factory"] = self._session_factory
+            if self._http_client_factory is not None:
+                gateway_kwargs["http_client_factory"] = self._http_client_factory
+            gateway = self._gateway_factory(order_id, **gateway_kwargs)
+            raw = invoke_fn(gateway)
+        except (DomainGatewayConfigError, DomainGatewayValidationError) as exc:
+            safe_exc = redact_secret(str(exc), order_secrets)
+            return {
+                "status": "rejected",
+                "summary": f"Domain delivery rejected: {safe_exc}"[:MAX_ROUTED_SUMMARY_LENGTH],
+            }
+        except DomainGatewayError as exc:
+            raise DeliveryTransportError(
+                redact_secret(str(exc), order_secrets)
+            ) from None
+        finally:
+            if gateway is not None:
+                try:
+                    gateway.close()
+                except Exception:
+                    pass
+
+        if not isinstance(raw, Mapping):
+            return {
+                "status": "rejected",
+                "summary": "Delivery handler returned invalid non-mapping response.",
+            }
+        status = raw.get("status")
+        if status not in SUPPORTED_DELIVERY_STATUSES:
+            return {
+                "status": "rejected",
+                "summary": "Delivery handler returned unsupported status.",
+            }
+        return raw
 
     def register(self, kind: str, handler: DomainDeliveryKindHandler) -> None:
         if not callable(handler):
@@ -138,90 +237,29 @@ class DomainToolGatewayDeliveryDispatcher:
             virtual_now: str,
             payload: dict[str, Any],
         ) -> Mapping[str, Any]:
-            order_id = live_release.get("order_id") if isinstance(live_release, Mapping) else None
-            product_id = (
-                live_release.get("product_id")
-                if isinstance(live_release, Mapping)
-                else None
+            return self._run_with_gateway(
+                live_release=live_release,
+                request_id=request_id,
+                virtual_now=virtual_now,
+                payload=payload,
+                invoke_fn=lambda gw: handler(
+                    gw, live_release, request_id, virtual_now, payload
+                ),
             )
-            if not isinstance(order_id, str) or not order_id.strip():
-                return {
-                    "status": "rejected",
-                    "summary": "Live release is missing order_id for domain tool dispatch.",
-                }
-
-            allowed_tools: tuple[str, ...] | None = None
-            catalog = self.store.get_discovered_tool_catalog(order_id)
-            if catalog is None and isinstance(product_id, str) and product_id.strip():
-                catalog = self.store.get_discovered_tool_catalog_by_product(product_id)
-
-            if catalog is None:
-                if self.require_discovered_catalog:
-                    return {
-                        "status": "rejected",
-                        "summary": "No discovered app tool catalog is available for this release.",
-                    }
-            else:
-                tools = catalog.get("tools", ())
-                allowed_tools = tuple(
-                    entry["name"]
-                    for entry in tools
-                    if isinstance(entry, Mapping)
-                    and isinstance(entry.get("name"), str)
-                    and entry["name"] not in FACTORY_ONLY_TOOLS
-                )
-
-            if self.registry.get_app_token(order_id) is None:
-                return {
-                    "status": "rejected",
-                    "summary": "App runtime credential is unavailable for domain delivery.",
-                }
-
-            gateway: DomainToolGateway | None = None
-            try:
-                gateway_kwargs: dict[str, Any] = {
-                    "store": self.store,
-                    "registry": self.registry,
-                    "allowed_tools": allowed_tools,
-                }
-                if self._session_factory is not None:
-                    gateway_kwargs["session_factory"] = self._session_factory
-                if self._http_client_factory is not None:
-                    gateway_kwargs["http_client_factory"] = self._http_client_factory
-                gateway = self._gateway_factory(order_id, **gateway_kwargs)
-                raw = handler(gateway, live_release, request_id, virtual_now, payload)
-            except (DomainGatewayConfigError, DomainGatewayValidationError) as exc:
-                return {
-                    "status": "rejected",
-                    "summary": f"Domain delivery rejected: {exc}"[:MAX_ROUTED_SUMMARY_LENGTH],
-                }
-            except DomainGatewayError as exc:
-                raise DeliveryTransportError(str(exc)) from None
-            finally:
-                if gateway is not None:
-                    try:
-                        gateway.close()
-                    except Exception:
-                        pass
-
-            if not isinstance(raw, Mapping):
-                return {
-                    "status": "rejected",
-                    "summary": "Delivery handler returned invalid non-mapping response.",
-                }
-            status = raw.get("status")
-            if status not in SUPPORTED_DELIVERY_STATUSES:
-                return {
-                    "status": "rejected",
-                    "summary": "Delivery handler returned unsupported status.",
-                }
-            return raw
 
         self._router.register(kind, _bound_handler)
 
     @property
     def registered_kinds(self) -> tuple[str, ...]:
         return self._router.registered_kinds
+
+    @property
+    def default_handler(self) -> DomainDefaultDeliveryKindHandler | None:
+        return self._default_handler
+
+    @property
+    def has_handlers(self) -> bool:
+        return bool(self._router.registered_kinds or self._default_handler is not None)
 
     def __call__(
         self,
@@ -231,6 +269,25 @@ class DomainToolGatewayDeliveryDispatcher:
         virtual_now: str,
         payload: dict[str, Any],
     ) -> Mapping[str, Any]:
+        if kind in self._router.registered_kinds:
+            return self._router(
+                live_release,
+                request_id,
+                kind,
+                virtual_now,
+                payload,
+            )
+        if self._default_handler is not None:
+            default_fn = self._default_handler
+            return self._run_with_gateway(
+                live_release=live_release,
+                request_id=request_id,
+                virtual_now=virtual_now,
+                payload=payload,
+                invoke_fn=lambda gw: default_fn(
+                    gw, live_release, request_id, kind, virtual_now, payload
+                ),
+            )
         return self._router(
             live_release,
             request_id,
@@ -245,6 +302,7 @@ def build_domain_delivery_dispatcher(
     store: OrderStore | None = None,
     registry: OrderRuntimeRegistry | None = None,
     handlers: Mapping[str, DomainDeliveryKindHandler] | None = None,
+    default_handler: DomainDefaultDeliveryKindHandler | None = None,
     session_factory: SessionFactory | None = None,
     http_client_factory: HttpClientFactory | None = None,
     gateway_factory: Callable[..., DomainToolGateway] | None = None,
@@ -256,6 +314,7 @@ def build_domain_delivery_dispatcher(
         store=store,
         registry=registry,
         handlers=handlers,
+        default_handler=default_handler,
         session_factory=session_factory,
         http_client_factory=http_client_factory,
         gateway_factory=gateway_factory,

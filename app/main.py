@@ -43,6 +43,8 @@ from app.relay import (
     scrub_relay_secrets,
 )
 from app.services.local_deployer import LocalDeployer, LocalDeployerError
+from app.services.model_client import ModelClient
+from app.services.model_delivery import ModelDomainDeliveryHandler
 from app.services.model_providers import (
     DEFAULT_PINNED_PROVIDER_NAME,
     build_runtime_providers,
@@ -58,6 +60,7 @@ from app.services.order_orchestrator import (
 )
 from app.services.runtime_bootstrap import (
     RuntimeBootstrapConfigError,
+    build_runtime_budget_tracker,
     build_runtime_delivery_dispatcher,
     build_runtime_repository_manager,
     try_build_runtime_orchestrator,
@@ -414,16 +417,18 @@ def main(
             session_factory=session_factory,
         )
 
-        active_delivery = (
+        active_registry = registry if registry is not None else runtime_state
+        explicit_delivery = (
             delivery_dispatcher
             if delivery_dispatcher is not None
-            else (
-                app_handlers.delivery_dispatcher
-                if app_handlers.delivery_dispatcher is not None
-                else build_runtime_delivery_dispatcher(
-                    store=active_store,
-                    registry=(registry if registry is not None else runtime_state),
-                )
+            else app_handlers.delivery_dispatcher
+        )
+        active_delivery = (
+            explicit_delivery
+            if explicit_delivery is not None
+            else build_runtime_delivery_dispatcher(
+                store=active_store,
+                registry=active_registry,
             )
         )
 
@@ -493,6 +498,49 @@ def main(
                     }
                 )
 
+            active_budget = build_runtime_budget_tracker(active_config)
+
+            if explicit_delivery is None and active_providers and active_config.model_id is not None:
+                delivery_provider: str | None = None
+                if (
+                    isinstance(active_harness_to_provider, Mapping)
+                    and active_harness_to_provider
+                    and len(set(active_harness_to_provider.values())) == 1
+                ):
+                    candidate = next(iter(active_harness_to_provider.values()))
+                    if candidate in active_providers:
+                        delivery_provider = candidate
+                elif DEFAULT_PINNED_PROVIDER_NAME in active_providers:
+                    delivery_provider = DEFAULT_PINNED_PROVIDER_NAME
+
+                budget_ready = (
+                    active_config.budget_usd is None
+                    or active_cost_estimator is not None
+                )
+                if delivery_provider is not None and budget_ready:
+                    delivery_model_client = ModelClient.from_runtime_config(
+                        active_config,
+                        providers=active_providers,
+                        budget_tracker=active_budget,
+                        cost_calculator=active_cost_calculator,
+                        http_client_factory=http_client_factory,
+                        require_actual_cost=True,
+                        max_transient_retries=2,
+                    )
+                    default_delivery_handler = ModelDomainDeliveryHandler(
+                        store=active_store,
+                        registry=active_registry,
+                        model_client=delivery_model_client,
+                        provider=delivery_provider,
+                        model=active_config.model_id,
+                        cost_estimator=active_cost_estimator,
+                    )
+                    active_delivery = build_runtime_delivery_dispatcher(
+                        store=active_store,
+                        registry=active_registry,
+                        default_handler=default_delivery_handler,
+                    )
+
             active_deployer = deployer
             if active_deployer is None:
                 repo_mgr_for_deployer, _ = build_runtime_repository_manager(
@@ -515,6 +563,7 @@ def main(
                 test_runner=test_runner,
                 test_command=test_command,
                 test_timeout_s=test_timeout_s,
+                budget_tracker=active_budget,
                 cost_calculator=active_cost_calculator,
                 cost_estimator=active_cost_estimator,
                 http_client_factory=http_client_factory,

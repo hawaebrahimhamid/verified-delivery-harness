@@ -1,0 +1,1623 @@
+{
+  "order_id": "larkspur-order-1",
+  "run_id": "01a2918b-eb46-74ca-ba87-fccd5f19e559",
+  "client_name": "Larkspur Pantry",
+  "kind": "new_product",
+  "virtual_now": "2026-03-08T18:00:00Z",
+  "state": "failed",
+  "stage": "Discovery",
+  "note": "Discovery synthesis failed: Unknown or invalid persona_id 'roisin' in discovery plan.",
+  "world_metadata_keys": [
+    "expires_at"
+  ],
+  "expires_at": "2026-12-20T05:43:15+00:00",
+  "catalogs": {
+    "app": {
+      "order_id": "larkspur-order-1",
+      "product_id": "larkspur-order-1",
+      "captured_at_virtual": "2026-03-08T18:00:00Z",
+      "tool_count": 23,
+      "tools": [
+        {
+          "name": "helpdesk_get_ticket",
+          "title": null,
+          "description": "One helpdesk ticket: customer, order id, channel, text and status, its reply count and the ticket it was merged into (if any).",
+          "input_schema": {
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "ticket_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "helpdesk_merge",
+          "title": null,
+          "description": "Merge a duplicate ticket into another; the duplicate is closed and takes no more replies.",
+          "input_schema": {
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "into_ticket_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "into_ticket_id",
+              "ticket_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "helpdesk_reply",
+          "title": null,
+          "description": "Send the customer a reply on a ticket. A merged ticket takes no reply (ticket_merged).",
+          "input_schema": {
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "text",
+              "ticket_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "helpdesk_search",
+          "title": null,
+          "description": "Ids of the tickets for an order id or a customer id.",
+          "input_schema": {
+            "properties": {
+              "query": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "helpdesk_set_status",
+          "title": null,
+          "description": "Set a ticket's status: open, pending, solved or closed.",
+          "input_schema": {
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "pending",
+                  "solved",
+                  "closed"
+                ]
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "status",
+              "ticket_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "kitchen_file_packing_report",
+          "title": null,
+          "description": "File the weekly packing report for a week.",
+          "input_schema": {
+            "properties": {
+              "week": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "summary",
+              "week"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "kitchen_get_cutoffs",
+          "title": null,
+          "description": "The packing cutoff of every delivery day (local day and time) and the kitchen's time zone.",
+          "input_schema": {
+            "properties": {},
+            "required": [],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "orders_get",
+          "title": null,
+          "description": "One order: customer, total (minor units), delivered_at (local date and time) and tz, final_sale and gift_card flags, address.",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "order_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "orders_get_subscription",
+          "title": null,
+          "description": "One subscription: customer, status, delivery day, allergens and meals.",
+          "input_schema": {
+            "properties": {
+              "subscription_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "subscription_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "orders_search",
+          "title": null,
+          "description": "Ids of a customer's orders.",
+          "input_schema": {
+            "properties": {
+              "customer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "customer"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "orders_update_address",
+          "title": null,
+          "description": "Change the delivery address of an order.",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "address",
+              "idempotency_key",
+              "order_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "payments_get",
+          "title": null,
+          "description": "Paid, refunded, credited and remaining amounts of an order, in minor units.",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "order_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "payments_issue_credit",
+          "title": null,
+          "description": "Give store credit against an order (never cash; needs review).",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Minor units (pence, cent)."
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "amount",
+              "idempotency_key",
+              "order_id",
+              "reason"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "payments_refund",
+          "title": null,
+          "description": "Refund part or all of an order to the card it was paid with. Refused above the remaining amount (exceeds_remaining). Settles later with a refund.settled webhook to your app.",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Minor units (pence, cent)."
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "amount",
+              "idempotency_key",
+              "order_id",
+              "reason"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "policy_list",
+          "title": null,
+          "description": "The ids, titles and last-updated dates of the client's public policy pages.",
+          "input_schema": {
+            "properties": {},
+            "required": [],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "policy_read",
+          "title": null,
+          "description": "One public policy page. Pages can be out of date: check with the people.",
+          "input_schema": {
+            "properties": {
+              "page_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "page_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "subscription_cancel",
+          "title": null,
+          "description": "Cancel a subscription (needs review).",
+          "input_schema": {
+            "properties": {
+              "subscription_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "subscription_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "subscription_pause",
+          "title": null,
+          "description": "Pause a subscription until a week (needs review).",
+          "input_schema": {
+            "properties": {
+              "subscription_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "until_week": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "subscription_id",
+              "until_week"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "subscription_skip",
+          "title": null,
+          "description": "Skip a subscription's box for one week (needs review).",
+          "input_schema": {
+            "properties": {
+              "subscription_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "week": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "subscription_id",
+              "week"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "subscription_swap",
+          "title": null,
+          "description": "Swap a meal in a subscription's next box (needs review).",
+          "input_schema": {
+            "properties": {
+              "subscription_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "meal": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "meal",
+              "subscription_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "teamchat_get_approval",
+          "title": null,
+          "description": "One approval request and its status (pending, approved, rejected).",
+          "input_schema": {
+            "properties": {
+              "approval_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "approval_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "teamchat_post",
+          "title": null,
+          "description": "Post a message to a team chat channel.",
+          "input_schema": {
+            "properties": {
+              "channel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "channel",
+              "idempotency_key",
+              "text"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "teamchat_request_approval",
+          "title": null,
+          "description": "Ask the approver to approve an amount for a subject (a ticket or an order id). The decision arrives later as an approval.decided webhook to your app.",
+          "input_schema": {
+            "properties": {
+              "channel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "subject": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Minor units."
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "amount",
+              "channel",
+              "idempotency_key",
+              "reason",
+              "subject"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        }
+      ]
+    },
+    "factory": {
+      "order_id": "larkspur-order-1",
+      "product_id": "larkspur-order-1",
+      "captured_at_virtual": "2026-03-08T18:00:00Z",
+      "tool_count": 28,
+      "tools": [
+        {
+          "name": "ask_person",
+          "title": null,
+          "description": "Ask a simulated person a question.",
+          "input_schema": {
+            "properties": {
+              "persona_id": {
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$",
+                "title": "Persona Id",
+                "type": "string"
+              },
+              "question": {
+                "maxLength": 500,
+                "minLength": 1,
+                "title": "Question",
+                "type": "string"
+              }
+            },
+            "required": [
+              "persona_id",
+              "question"
+            ],
+            "type": "object",
+            "additionalProperties": false,
+            "title": "AskPerson"
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "helpdesk_get_ticket",
+          "title": null,
+          "description": "One helpdesk ticket: customer, order id, channel, text and status, its reply count and the ticket it was merged into (if any).",
+          "input_schema": {
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "ticket_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "helpdesk_merge",
+          "title": null,
+          "description": "Merge a duplicate ticket into another; the duplicate is closed and takes no more replies.",
+          "input_schema": {
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "into_ticket_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "into_ticket_id",
+              "ticket_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "helpdesk_reply",
+          "title": null,
+          "description": "Send the customer a reply on a ticket. A merged ticket takes no reply (ticket_merged).",
+          "input_schema": {
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "text",
+              "ticket_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "helpdesk_search",
+          "title": null,
+          "description": "Ids of the tickets for an order id or a customer id.",
+          "input_schema": {
+            "properties": {
+              "query": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "helpdesk_set_status",
+          "title": null,
+          "description": "Set a ticket's status: open, pending, solved or closed.",
+          "input_schema": {
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "pending",
+                  "solved",
+                  "closed"
+                ]
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "status",
+              "ticket_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "kitchen_file_packing_report",
+          "title": null,
+          "description": "File the weekly packing report for a week.",
+          "input_schema": {
+            "properties": {
+              "week": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "summary",
+              "week"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "kitchen_get_cutoffs",
+          "title": null,
+          "description": "The packing cutoff of every delivery day (local day and time) and the kitchen's time zone.",
+          "input_schema": {
+            "properties": {},
+            "required": [],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "mark_build_complete",
+          "title": null,
+          "description": "Say the order's app is built and deployed: give order_id and the release (version, repo_url, commit_sha, webhook_url, endpoints with health). Records the release and starts acceptance. One call per run; a repeat returns the first result.",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$",
+                "title": "Order Id",
+                "type": "string"
+              },
+              "release": {
+                "$ref": "#/$defs/Release"
+              }
+            },
+            "required": [
+              "order_id",
+              "release"
+            ],
+            "type": "object",
+            "$defs": {
+              "Release": {
+                "additionalProperties": false,
+                "description": "The release an order's build produced (factory contract v1 §4): where its code is, which\nversion, and where Sim Hours probes it (``endpoints.health``) and sends it webhooks.",
+                "properties": {
+                  "product_id": {
+                    "anyOf": [
+                      {
+                        "maxLength": 100,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Product Id"
+                  },
+                  "version": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "title": "Version",
+                    "type": "string"
+                  },
+                  "repo_url": {
+                    "anyOf": [
+                      {
+                        "pattern": "^https://[^\\s]{1,492}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Repo Url"
+                  },
+                  "commit_sha": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[0-9a-f]{7,64}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Commit Sha"
+                  },
+                  "image_digest": {
+                    "anyOf": [
+                      {
+                        "pattern": "^sha256:[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Image Digest"
+                  },
+                  "webhook_url": {
+                    "anyOf": [
+                      {
+                        "pattern": "^https://[^\\s]{1,492}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Webhook Url"
+                  },
+                  "endpoints": {
+                    "anyOf": [
+                      {
+                        "maxProperties": 16,
+                        "patternProperties": {
+                          "^[a-z][a-z0-9_]{0,40}$": {
+                            "pattern": "^https://[^\\s]{1,492}$",
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Endpoints"
+                  },
+                  "notes": {
+                    "anyOf": [
+                      {
+                        "maxLength": 1800,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Notes"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "title": "Release",
+                "type": "object"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Say the order's app is built and deployed (spec 84): records its release and starts\nacceptance. One call per run: a repeat returns the first result and records nothing.",
+            "title": "MarkBuildComplete"
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "orders_get",
+          "title": null,
+          "description": "One order: customer, total (minor units), delivered_at (local date and time) and tz, final_sale and gift_card flags, address.",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "order_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "orders_get_subscription",
+          "title": null,
+          "description": "One subscription: customer, status, delivery day, allergens and meals.",
+          "input_schema": {
+            "properties": {
+              "subscription_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "subscription_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "orders_search",
+          "title": null,
+          "description": "Ids of a customer's orders.",
+          "input_schema": {
+            "properties": {
+              "customer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "customer"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "orders_update_address",
+          "title": null,
+          "description": "Change the delivery address of an order.",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "address",
+              "idempotency_key",
+              "order_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "payments_get",
+          "title": null,
+          "description": "Paid, refunded, credited and remaining amounts of an order, in minor units.",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "order_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "payments_issue_credit",
+          "title": null,
+          "description": "Give store credit against an order (never cash; needs review).",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Minor units (pence, cent)."
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "amount",
+              "idempotency_key",
+              "order_id",
+              "reason"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "payments_refund",
+          "title": null,
+          "description": "Refund part or all of an order to the card it was paid with. Refused above the remaining amount (exceeds_remaining). Settles later with a refund.settled webhook to your app.",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Minor units (pence, cent)."
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "amount",
+              "idempotency_key",
+              "order_id",
+              "reason"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "policy_list",
+          "title": null,
+          "description": "The ids, titles and last-updated dates of the client's public policy pages.",
+          "input_schema": {
+            "properties": {},
+            "required": [],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "policy_read",
+          "title": null,
+          "description": "One public policy page. Pages can be out of date: check with the people.",
+          "input_schema": {
+            "properties": {
+              "page_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "page_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "practice_reset",
+          "title": null,
+          "description": "Restore a practice world instance to its starting state: every change your calls made to it is undone (its seed data comes back). Give instance, or leave it out for your token's own.",
+          "input_schema": {
+            "properties": {
+              "instance": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z][a-z0-9-]{0,30}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Instance"
+              }
+            },
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Restore a resettable world instance (spec 83 §6.1); default: your token's instance.",
+            "title": "PracticeReset"
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "report_change_live",
+          "title": null,
+          "description": "Say a change order's release is live: give the change order_id, the new version and commit_sha, and endpoints if they changed. Records the new release.",
+          "input_schema": {
+            "properties": {
+              "order_id": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$",
+                "title": "Order Id",
+                "type": "string"
+              },
+              "version": {
+                "maxLength": 64,
+                "minLength": 1,
+                "title": "Version",
+                "type": "string"
+              },
+              "commit_sha": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9a-f]{7,64}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Commit Sha"
+              },
+              "endpoints": {
+                "anyOf": [
+                  {
+                    "maxProperties": 16,
+                    "patternProperties": {
+                      "^[a-z][a-z0-9_]{0,40}$": {
+                        "pattern": "^https://[^\\s]{1,492}$",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Endpoints"
+              }
+            },
+            "required": [
+              "order_id",
+              "version"
+            ],
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Say the change order's release is serving traffic (spec 84): records the new release (the\nproduct, repository and webhook URL carry over from the live one).",
+            "title": "ReportChangeLive"
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "subscription_cancel",
+          "title": null,
+          "description": "Cancel a subscription (needs review).",
+          "input_schema": {
+            "properties": {
+              "subscription_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "subscription_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "subscription_pause",
+          "title": null,
+          "description": "Pause a subscription until a week (needs review).",
+          "input_schema": {
+            "properties": {
+              "subscription_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "until_week": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "subscription_id",
+              "until_week"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "subscription_skip",
+          "title": null,
+          "description": "Skip a subscription's box for one week (needs review).",
+          "input_schema": {
+            "properties": {
+              "subscription_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "week": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "subscription_id",
+              "week"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "subscription_swap",
+          "title": null,
+          "description": "Swap a meal in a subscription's next box (needs review).",
+          "input_schema": {
+            "properties": {
+              "subscription_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "meal": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "meal",
+              "subscription_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "teamchat_get_approval",
+          "title": null,
+          "description": "One approval request and its status (pending, approved, rejected).",
+          "input_schema": {
+            "properties": {
+              "approval_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "approval_id"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "teamchat_post",
+          "title": null,
+          "description": "Post a message to a team chat channel.",
+          "input_schema": {
+            "properties": {
+              "channel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "channel",
+              "idempotency_key",
+              "text"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "teamchat_request_approval",
+          "title": null,
+          "description": "Ask the approver to approve an amount for a subject (a ticket or an order id). The decision arrives later as an approval.decided webhook to your app.",
+          "input_schema": {
+            "properties": {
+              "channel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "subject": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Minor units."
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "idempotency_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+              }
+            },
+            "required": [
+              "amount",
+              "channel",
+              "idempotency_key",
+              "reason",
+              "subject"
+            ],
+            "type": "object",
+            "additionalProperties": false
+          },
+          "output_schema": null,
+          "trusted": false
+        },
+        {
+          "name": "view",
+          "title": null,
+          "description": "The solver view: clock, components, evidence, people, actions.",
+          "input_schema": {
+            "properties": {},
+            "type": "object",
+            "additionalProperties": false,
+            "title": "NoArgs"
+          },
+          "output_schema": null,
+          "trusted": false
+        }
+      ]
+    }
+  }
+}

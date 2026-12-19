@@ -3,6 +3,7 @@ import logging
 import sqlite3
 from contextlib import asynccontextmanager
 
+import httpx2
 import mcp.types as types
 import pytest
 
@@ -978,3 +979,49 @@ def test_report_change_live_rejects_malformed_or_failed_responses(bad_payload):
         asyncio.run(client.report_change_live("order-002", "2.0.0", "deadbeef"))
 
     assert calls == 1
+
+
+def test_default_http_client_configures_30s_timeout(monkeypatch):
+    captured_clients = []
+    fake_session = FakeSession(
+        lambda name, args: _async_return(
+            types.CallToolResult(
+                structured_content={"phase": "discovery"},
+                content=[],
+            )
+        )
+    )
+
+    @asynccontextmanager
+    async def fake_streamable_http_client(url, *, http_client=None):
+        captured_clients.append((url, http_client, http_client.timeout))
+        yield ("read-stream", "write-stream")
+
+    @asynccontextmanager
+    async def fake_client_session(read_stream, write_stream):
+        assert (read_stream, write_stream) == ("read-stream", "write-stream")
+        yield fake_session
+
+    monkeypatch.setattr(
+        "app.services.halden_trail.streamable_http_client",
+        fake_streamable_http_client,
+    )
+    monkeypatch.setattr(
+        "app.services.halden_trail.ClientSession",
+        fake_client_session,
+    )
+
+    client = HaldenTrailClient(
+        "https://halden.example.com/mcp",
+        "ftok-secret-timeout-check",
+    )
+
+    result = asyncio.run(client.view())
+
+    assert result == {"phase": "discovery"}
+    assert len(captured_clients) == 1
+    url, http_client, timeout = captured_clients[0]
+    assert url == "https://halden.example.com/mcp"
+    assert isinstance(http_client, httpx2.AsyncClient)
+    assert timeout == httpx2.Timeout(30.0)
+    assert http_client.headers["Authorization"] == "Bearer ftok-secret-timeout-check"

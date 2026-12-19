@@ -28,6 +28,7 @@ ALLOWED_RELEASE_KEYS = set(ALLOWED_MARK_BUILD_COMPLETE_KEYS)
 
 _COMMIT_SHA_PATTERN = re.compile(r"^[0-9a-fA-F]{7,64}$")
 _IMAGE_DIGEST_PATTERN = re.compile(r"^sha256:[0-9a-fA-F]{64}$")
+DEFAULT_HTTP_TIMEOUT_S = 30.0
 
 HttpClientFactory = Callable[[dict[str, str]], Any]
 SessionFactory = Callable[[str, str], AsyncIterator[Any]]
@@ -267,7 +268,10 @@ class HaldenTrailClient:
 
         headers = {"Authorization": f"Bearer {self._factory_token}"}
         http_client_factory = self._http_client_factory or (
-            lambda hdrs: httpx2.AsyncClient(headers=hdrs)
+            lambda hdrs: httpx2.AsyncClient(
+                headers=hdrs,
+                timeout=httpx2.Timeout(DEFAULT_HTTP_TIMEOUT_S),
+            )
         )
 
         async with http_client_factory(headers) as http_client:

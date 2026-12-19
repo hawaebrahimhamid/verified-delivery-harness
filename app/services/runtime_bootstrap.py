@@ -25,6 +25,7 @@ from app.services.builder import (
     unconfigured_stage_executor,
 )
 from app.services.delivery_channel import (
+    DomainDefaultDeliveryKindHandler,
     DomainDeliveryKindHandler,
     DomainToolGatewayDeliveryDispatcher,
     build_domain_delivery_dispatcher,
@@ -231,6 +232,10 @@ def build_runtime_delivery_dispatcher(
     store: OrderStore | None = None,
     registry: OrderRuntimeRegistry | None = None,
     handlers: Mapping[str, DomainDeliveryKindHandler] | None = None,
+    default_handler: DomainDefaultDeliveryKindHandler | None = None,
+    session_factory: Any = None,
+    http_client_factory: Any = None,
+    require_discovered_catalog: bool = True,
 ) -> DomainToolGatewayDeliveryDispatcher:
     """Construct the fail-closed DomainToolGateway-backed delivery dispatcher scaffold."""
 
@@ -246,6 +251,10 @@ def build_runtime_delivery_dispatcher(
         store=active_store,
         registry=active_registry,
         handlers=handlers,
+        default_handler=default_handler,
+        session_factory=session_factory,
+        http_client_factory=http_client_factory,
+        require_discovered_catalog=require_discovered_catalog,
     )
 
 
@@ -327,6 +336,13 @@ def inspect_runtime_readiness(
     )
     if active_delivery is None:
         warnings.append("delivery_dispatcher is unconfigured (deliver calls will reject).")
+    elif (
+        isinstance(active_delivery, DomainToolGatewayDeliveryDispatcher)
+        and not active_delivery.has_handlers
+    ):
+        warnings.append(
+            "delivery_dispatcher has no registered handlers or default handler (deliver calls will reject)."
+        )
     if webhook_extractor is None:
         warnings.append("Relay webhook_extractor is unconfigured (Relay webhook items fail closed).")
 

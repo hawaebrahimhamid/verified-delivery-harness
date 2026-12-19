@@ -1206,8 +1206,11 @@ async def dispatch_factory_tool(
     if clean_name == "submit_order" and "world" in clean_args:
         runtime_secrets.extend(_collect_nested_strings(clean_args["world"]))
 
+    handler_start = time.monotonic()
+    handler_ok = False
     try:
         raw_result = await _invoke_handler(handler_fn, **clean_args)
+        handler_ok = True
     except Exception as exc:
         safe_exc = scrub_relay_secrets(str(exc), runtime_secrets)
         logger.warning(
@@ -1216,6 +1219,14 @@ async def dispatch_factory_tool(
             safe_exc,
         )
         return {"error": validate_relay_error({"code": "tool_execution_failed"})}
+    finally:
+        handler_ms = (time.monotonic() - handler_start) * 1000.0
+        logger.info(
+            "Relay timing tool=%s outcome=%s handler_ms=%.2f",
+            clean_name,
+            "success" if handler_ok else "failure",
+            handler_ms,
+        )
 
     return _validate_output_or_error(
         raw_result,
@@ -1695,89 +1706,132 @@ class RelayWorker:
             # Leave unacked so the Relay safely re-offers it after 30s.
             return None
 
+        received_at = time.monotonic()
         message_id = item["message_id"]
         kind = item["kind"]
-
-        acked = await self.client.endpoint_inbox_ack(
-            message_id,
-            session=session,
+        raw_tool = item.get("tool")
+        safe_tool = (
+            raw_tool
+            if kind == "call" and isinstance(raw_tool, str) and raw_tool in REQUIRED_TOOLS
+            else ("unknown" if kind == "call" else "none")
         )
-        if not acked:
+        receive_to_dispatch_ms: float | None = None
+        dispatch_outcome = "failure"
+        reply_ms: float | None = None
+        reply_outcome = "failure"
+        total_outcome = "failure"
+
+        try:
+            acked = await self.client.endpoint_inbox_ack(
+                message_id,
+                session=session,
+            )
+            if not acked:
+                logger.info(
+                    "Skipped Relay message_id=%s kind=%s (not acked).",
+                    message_id,
+                    kind,
+                )
+                return {
+                    "message_id": message_id,
+                    "kind": kind,
+                    "acked": False,
+                    "replied": False,
+                }
+
+            try:
+                reply_args = await self.dispatcher.dispatch(item)
+                dispatch_outcome = "success"
+            finally:
+                receive_to_dispatch_ms = (time.monotonic() - received_at) * 1000.0
+
+            reply_kwargs: dict[str, Any] = (
+                {"output": reply_args["output"]}
+                if "output" in reply_args
+                else {"error": reply_args["error"]}
+            )
+
+            reply_res: dict[str, Any] | None = None
+            reply_start = time.monotonic()
+            try:
+                for attempt in range(self.max_reply_retries + 1):
+                    reply_session = session if attempt == 0 else None
+                    try:
+                        reply_res = await self.client.endpoint_reply(
+                            message_id,
+                            session=reply_session,
+                            **reply_kwargs,
+                        )
+                        break
+                    except RelayAuthError:
+                        raise
+                    except (RelayToolError, RelayResponseError) as reply_exc:
+                        if _is_relay_auth_exception(reply_exc):
+                            auth_status = _detect_relay_auth_status(reply_exc) or 401
+                            raise RelayAuthError(
+                                scrub_relay_secrets(str(reply_exc), self._secrets()),
+                                status_code=auth_status,
+                            ) from None
+                        if attempt >= self.max_reply_retries:
+                            raise
+                        retry_after_s = _extract_retry_after_from_exception(reply_exc)
+                        base_reply_delay = (
+                            min(self.reconnect_delay_s * (2**attempt), 5.0)
+                            if self.reconnect_delay_s > 0.0
+                            else 0.0
+                        )
+                        reply_wait_s = self._compute_backoff_delay(
+                            base_reply_delay,
+                            retry_after_s=retry_after_s,
+                        )
+                        logger.warning(
+                            "Relay endpoint_reply failed on %s for message_id=%s (%s); "
+                            "retrying on a fresh session (attempt %d/%d).",
+                            "active session" if attempt == 0 else "fresh session",
+                            message_id,
+                            scrub_relay_secrets(str(reply_exc), self._secrets()),
+                            attempt + 1,
+                            self.max_reply_retries,
+                        )
+                        await self._sleep_with_stop(reply_wait_s, stop_event)
+                assert reply_res is not None
+                reply_outcome = "success"
+            finally:
+                reply_ms = (time.monotonic() - reply_start) * 1000.0
+
+            total_outcome = "success"
             logger.info(
-                "Skipped Relay message_id=%s kind=%s (not acked).",
+                "Processed Relay message_id=%s kind=%s reply_status=%s.",
                 message_id,
                 kind,
+                reply_res["status"],
             )
             return {
                 "message_id": message_id,
                 "kind": kind,
-                "acked": False,
-                "replied": False,
+                "acked": True,
+                "replied": True,
+                "reply_status": reply_res["status"],
             }
-
-        reply_args = await self.dispatcher.dispatch(item)
-        reply_kwargs: dict[str, Any] = (
-            {"output": reply_args["output"]}
-            if "output" in reply_args
-            else {"error": reply_args["error"]}
-        )
-
-        reply_res: dict[str, Any] | None = None
-        for attempt in range(self.max_reply_retries + 1):
-            reply_session = session if attempt == 0 else None
-            try:
-                reply_res = await self.client.endpoint_reply(
-                    message_id,
-                    session=reply_session,
-                    **reply_kwargs,
-                )
-                break
-            except RelayAuthError:
-                raise
-            except (RelayToolError, RelayResponseError) as reply_exc:
-                if _is_relay_auth_exception(reply_exc):
-                    auth_status = _detect_relay_auth_status(reply_exc) or 401
-                    raise RelayAuthError(
-                        scrub_relay_secrets(str(reply_exc), self._secrets()),
-                        status_code=auth_status,
-                    ) from None
-                if attempt >= self.max_reply_retries:
-                    raise
-                retry_after_s = _extract_retry_after_from_exception(reply_exc)
-                base_reply_delay = (
-                    min(self.reconnect_delay_s * (2**attempt), 5.0)
-                    if self.reconnect_delay_s > 0.0
-                    else 0.0
-                )
-                reply_wait_s = self._compute_backoff_delay(
-                    base_reply_delay,
-                    retry_after_s=retry_after_s,
-                )
-                logger.warning(
-                    "Relay endpoint_reply failed on %s for message_id=%s (%s); "
-                    "retrying on a fresh session (attempt %d/%d).",
-                    "active session" if attempt == 0 else "fresh session",
-                    message_id,
-                    scrub_relay_secrets(str(reply_exc), self._secrets()),
-                    attempt + 1,
-                    self.max_reply_retries,
-                )
-                await self._sleep_with_stop(reply_wait_s, stop_event)
-        assert reply_res is not None
-
-        logger.info(
-            "Processed Relay message_id=%s kind=%s reply_status=%s.",
-            message_id,
-            kind,
-            reply_res["status"],
-        )
-        return {
-            "message_id": message_id,
-            "kind": kind,
-            "acked": True,
-            "replied": True,
-            "reply_status": reply_res["status"],
-        }
+        finally:
+            total_ms = (time.monotonic() - received_at) * 1000.0
+            logger.info(
+                "Relay timing kind=%s tool=%s receive_to_dispatch_ms=%s "
+                "dispatch_outcome=%s reply_ms=%s reply_outcome=%s "
+                "total_ms=%.2f outcome=%s",
+                kind,
+                safe_tool,
+                (
+                    f"{receive_to_dispatch_ms:.2f}"
+                    if receive_to_dispatch_ms is not None
+                    else "n/a"
+                ),
+                dispatch_outcome,
+                f"{reply_ms:.2f}" if reply_ms is not None else "n/a",
+                reply_outcome,
+                total_ms,
+                total_outcome,
+            )
 
     async def run(
         self,
